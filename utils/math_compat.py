@@ -29,6 +29,16 @@ def warn_native_fallback():
     logger.warning("数学兼容模式尚未验证当前引擎版本；使用原生处理，不修改 PDF 或已安装引擎。")
 
 
+def _enable_analysis(config):
+    # RPC providers select character projections by class identity. Restrict
+    # the wrapper to the verified local layout API and respect custom rules.
+    if (version("BabelDOC") != "0.8.2" or getattr(config, "formular_char_pattern", None)
+            or type(config.doc_layout_model).__module__.startswith("babeldoc.docvision.rpc")):
+        return
+    from utils.math_analysis import AdaptiveMathLayout
+    config.doc_layout_model = AdaptiveMathLayout(config.doc_layout_model)
+
+
 def prepare_input(config):
     """Return a temporary-directory handle, font additions and diagnostic counts."""
     import pymupdf
@@ -72,6 +82,7 @@ def prepare_input(config):
         logger.warning("Advance/MathType 字体兼容仅验证 BabelDOC 0.7.1/0.8.2；当前版本保留原生处理。")
         return None, set(), {}
     if not additions and not tex and not roman:
+        _enable_analysis(config)
         report_effect("math", "none")
         return None, set(), {}
     temporary = tempfile.TemporaryDirectory(prefix="zotero-math-")
@@ -91,6 +102,7 @@ def prepare_input(config):
         if math_fonts.detect(fonts):
             from utils.math_layout import MathLayoutModel
             config.doc_layout_model = MathLayoutModel(config.doc_layout_model)
+        _enable_analysis(config)
         info = {"variable_runs": variables, "rule_lines": rules, "font_families": sorted(additions)}
         report_effect("math", "applied" if variables or rules or additions else "none",
                count=variables, rules=rules, fonts=len(additions))
