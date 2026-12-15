@@ -1,4 +1,4 @@
-"""Opt-in, process-local compatibility for legacy math fonts and TeX rules.
+"""Process-local compatibility for legacy math fonts and TeX rules.
 
 Adapted from csukingzq/dsh-pdf-translator (AGPL-3.0), November 2026.
 Only disposable inputs are changed. Installed engines and user PDFs stay intact.

@@ -214,7 +214,7 @@ def _apply_siliconflow_thinking(detail, extra, prefix=''):
 
 
 class Config:
-    def __init__(self, request_data):
+    def __init__(self, request_data, *, auto_math=True):
         self.engine = request_data.get('engine', 'pdf2zh')
         if self.engine not in [pdf2zh, pdf2zh_next, wenyi]:
             raise ValueError("Unsupported translation engine")
@@ -323,7 +323,12 @@ class Config:
         self.translate_table_text = stringToBoolean(request_data.get('translateTableText', False))
         self.skip_references = stringToBoolean(request_data.get('skipReferences', False)) and self.engine == pdf2zh_next
         extra = (request_data.get('llm_api') or {}).get('extraData') or {}
-        requested_math = request_data.get('mathCompatibility', extra.get('mathCompatibility', False) if isinstance(extra, dict) else False)
+        # The local Python hook checks the selected pages for math fonts before
+        # modifying a temporary copy. Explicit client preferences take priority.
+        requested_math = auto_math and not self.ocr
+        if isinstance(extra, dict):
+            requested_math = extra.get('mathCompatibility', requested_math)
+        requested_math = request_data.get('mathCompatibility', requested_math)
         self.math_compatibility = stringToBoolean(requested_math) and self.engine == pdf2zh_next
         self.table_mode = parse_table_mode(request_data.get('tableMode'))
         validate_table_runtime(self.table_mode, engine=self.engine)

@@ -484,8 +484,8 @@ class PDFTranslator:
             'engines': ['pdf2zh', 'pdf2zh_next', 'wenyi'],  # Runtime validated per job.
             'supportsGlossaryUpload': True,
             'customServices': True,
-            'bingEdge': self._supports_bing_edge(),
-            'chatProviders': ['index-translate', 'opencode-go'] if self._supports_bing_edge() else [],
+            'bingEdge': self._supports_local_next_hooks(),
+            'chatProviders': ['index-translate', 'opencode-go'] if self._supports_local_next_hooks() else [],
             'requestScopedConfig': True,
         }), 200
 
@@ -713,7 +713,7 @@ class PDFTranslator:
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
             raise ValueError("Invalid JSON request")
-        config = Config(data)
+        config = Config(data, auto_math=self._supports_local_next_hooks())
         # 插件未下发 API Key 时会静默复用 config 文件里的旧 Key，这里提前提示。
         config.detect_saved_credential_reuse(config_path.get(config.engine))
         if 'glossaryCsv' in data:
@@ -1955,7 +1955,7 @@ class PDFTranslator:
         args = getattr(self, "_args", None)
         return getattr(args, 'enable_winexe', False) and os.path.exists(getattr(args, 'winexe_path', '') or '')
 
-    def _supports_bing_edge(self):
+    def _supports_local_next_hooks(self):
         return not self._uses_winexe() and (
             getattr(getattr(self, "_args", None), "enable_venv", False)
             or os.environ.get("ZOTERO_PDF2ZH_DELEGATED_NEXT") != "1"
@@ -2011,11 +2011,11 @@ class PDFTranslator:
         ]
         from utils.chat_providers import BASE, FLAG as CHAT_FLAG
         if config.service in BASE and config.engine_service == "openai":
-            if not self._supports_bing_edge():
+            if not self._supports_local_next_hooks():
                 raise ValueError("Use a local pdf2zh_next Python engine for " + config.service)
             cmd.extend([CHAT_FLAG, config.chat_provider])
         if config.service == "bing-edge" and config.engine_service == "bing":
-            if not self._supports_bing_edge():
+            if not self._supports_local_next_hooks():
                 raise ValueError("Bing (Edge) requires the local pdf2zh_next Python engine.")
             from utils.bing_edge import FLAG as EDGE_FLAG
             cmd.append(EDGE_FLAG)
