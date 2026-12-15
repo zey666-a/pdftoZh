@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.log
+.env*
+/config/*
+!/config/*.example
+/logs/
+/translated/
+/*-venv/
+/.venv/
+/tasks/*
+!/tasks/todo.md
+!/tasks/lessons.md
+/README-*.pdf

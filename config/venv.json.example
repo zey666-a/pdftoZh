@@ -1,0 +1,80 @@
+{
+    "pdf2zh": {
+        "conda": {
+            "python_version": "3.12",
+            "packages": [
+                "pdf2zh==1.9.11",
+                "pypdf",
+                "PyMuPDF<1.25.3",
+                "flask",
+                "numpy==2.2.0",
+                "toml",
+                "pdfminer.six==20250416",
+                "packaging",
+                "bitstring>=4.3.0,<5",
+                "tencentcloud-sdk-python-tmt<3.1"
+            ]
+        },
+        "uv": {
+            "python_version": "3.12",
+            "packages": [
+                "pdf2zh==1.9.11",
+                "pypdf",
+                "PyMuPDF<1.25.3",
+                "flask",
+                "numpy==2.2.0",
+                "toml",
+                "pdfminer.six==20250416",
+                "packaging",
+                "bitstring>=4.3.0,<5",
+                "tencentcloud-sdk-python-tmt<3.1"
+            ]
+        }
+    },
+    "pdf2zh_next": {
+        "conda": {
+            "python_version": "3.12",
+            "packages": [
+                "pdf2zh_next==2.10.2",
+                "BabelDOC==0.8.2",
+                "pypdf",
+                "PyMuPDF==1.28.2",
+                "flask",
+                "toml",
+                "packaging",
+                "bitstring>=4.3.0,<5"
+            ]
+        },
+        "uv": {
+            "python_version": "3.12",
+            "packages": [
+                "pdf2zh_next==2.10.2",
+                "BabelDOC==0.8.2",
+                "pypdf",
+                "PyMuPDF==1.28.2",
+                "flask",
+                "toml",
+                "packaging",
+                "bitstring>=4.3.0,<5"
+            ]
+        }
+    },
+    "wenyi": {
+        "conda": {
+            "python_version": "3.12",
+            "packages": [
+                "wenyi-cli>=1.9.0",
+                "wenyi-core>=1.9.0",
+                "wenyi-babeldoc-bridge"
+            ]
+        },
+        "uv": {
+            "python_version": "3.12",
+            "packages": [
+                "wenyi-cli>=1.9.0",
+                "wenyi-core>=1.9.0",
+                "wenyi-babeldoc-bridge"
+            ]
+        }
+    }
+}
