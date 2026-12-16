@@ -58,3 +58,51 @@ class AdaptiveTest(unittest.TestCase):
         self.assertFalse(Evidence(total=5, display=5, singles=5).reliable())
         self.assertTrue(Evidence(total=10, symbols=7, singles=9).reliable())
         self.assertFalse(Evidence(total=100, display=7, singles=10).reliable())
+
+class ExpressionTest(unittest.TestCase):
+    @staticmethod
+    def find(parts, learned=()):
+        from utils.math_analysis import Token
+        from utils.math_expression import ranges
+        tokens = []
+        x = 0
+        for item in parts:
+            text, size, y, gap = item if isinstance(item, tuple) else (item, 10, 10, .2)
+            x += gap
+            end = x + len(text)*size*.5
+            tokens.append(Token(text, 'Unlisted-X', size, y, (x, y-size, end, y)))
+            x = end
+        return [''.join(t.text for t in tokens[a:b+1]) for a, b in ranges(tokens, learned)]
+
+    def test_unknown_font_geometry_and_subscript_punctuation(self):
+        k, comma, i = ('k', 7, 12, 0), (',', 7, 12, 0), ('i', 7, 12, 0)
+        self.assertEqual(self.find(['Let', 'x', k, comma, i, '=', 'f', '(', 'y', ')',
+                                    ',', 'where', 'y', ('2', 7, 7, 0), 'is']),
+                         ['xk,i=f(y)', 'y2'])
+
+    def test_equations_functions_and_multiple_variables(self):
+        self.assertEqual(self.find(['Given', 'f', '(', 'g', '(', 'x', ')', ';', 'θ', ')',
+                                    '=', 'α', '+', '0.5', 'and', 'y', '≤', 'z', '.']),
+                         ['f(g(x);θ)=α+0.5', 'y≤z'])
+        self.assertEqual(self.find(['E', '=', 'mc²']), ['E=mc²'])
+        self.assertEqual(self.find(['E', '=', 'mc', ('2', 7, 7, 0)]), ['E=mc2'])
+
+    def test_prose_dates_hyphens_and_unbalanced_delimiters(self):
+        self.assertEqual(self.find(['The', 'i', '-', 'th', 'trial', '(', '2026', ')',
+                                    'A', '(', 'reference', ')', 'x', '(', 'word', 'and',
+                                    'H', ('2', 7, 12, 100), 'f', '(', 'x']), [])
+        self.assertEqual(self.find(['A', 'standard', 'I', 'a', 'x'], {'Unlisted-X'}), ['x'])
+
+    def test_bounded_malformed_input(self):
+        self.assertEqual(self.find(['(']*800), [])
+        self.assertEqual(self.find(['x', '=', ('y', 10, 10, 30)]), [])
+
+    def test_attached_comma_keeps_trailing_space_out_of_next_word(self):
+        from utils.math_analysis import Token, annotate
+        def t(text, x, y, size):
+            return Token(text, 'Plain', size, y, (x, y-size, x+4, y+1))
+        tokens = [t('x', 5, 15, 10), t('k', 9, 17, 7), t(',', 13, 17, 7),
+                  t('i', 17, 17, 7), t('and', 24, 15, 10)]
+        out, count = annotate(layout('plain text'), [((0, 0, 90, 30), tokens)], set())
+        self.assertEqual(count, 1)
+        self.assertEqual(out.boxes[-1].xyxy[2] + 1, tokens[-1].box[0])

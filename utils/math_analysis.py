@@ -8,9 +8,10 @@ from time import perf_counter
 from types import SimpleNamespace
 from typing import NamedTuple
 
+from utils.math_expression import OPERATORS, ranges
+
 logger = logging.getLogger(__name__)
-OPERATORS = frozenset('=+−×÷±≤≥≠≈∈∉⊂⊆∑∫∏√∞∂∇→∝')
-WORDS = re.compile(r'[^\W\d_]+|\d+|[^\s]', re.UNICODE)
+WORDS = re.compile(r'\d+(?:\.\d+)?|[^\W\d_]+|[^\s]')
 
 
 class Token(NamedTuple):
@@ -60,7 +61,7 @@ def collect(native, result, evidence):
         return []
     body, display, excluded = [], [], []
     for box in result.boxes:
-        label = result.names[box.cls]
+        label = result.names[int(box.cls)]
         rect = tuple(map(float, box.xyxy))
         if label == 'plain text':
             body.append(rect)
@@ -91,7 +92,8 @@ def collect(native, result, evidence):
                     stat.display += n
             x0, y0, x1, y1 = line['bbox']
             x, y = (x0 + x1) / 2, (y0 + y1) / 2
-            if any(_contains(b, x, y) for b in excluded + display):
+            if any(x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1]
+                   for b in excluded + display):
                 continue
             for rect in body:
                 if _contains(rect, x, y):
@@ -100,34 +102,34 @@ def collect(native, result, evidence):
     return lines
 
 
-def ranges(tokens, learned):
-    for i, token in enumerate(tokens):
-        if (token.font in learned and len(token.text) == 1
-                and (token.text in OPERATORS or token.text.isalpha() and token.text not in 'aAI')):
-            yield i, i
-
-
 def annotate(result, lines, learned):
     """Rust expands each side by a point. Keep the new box within plain text."""
     additions = []
     for rect, tokens in lines:
         for start, end in ranges(tokens, learned):
             group = tokens[start:end + 1]
-            x0, x1 = group[0].box[0], group[-1].box[2]
+            x0, x1 = min(t.box[0] for t in group), max(t.box[2] for t in group)
             y0, y1 = min(t.box[1] for t in group), max(t.box[3] for t in group)
+            # A following space inherits the formula tag. Include that space
+            # so Rust does not split an index comma out as prose.
+            if end + 1 < len(tokens) and any(t.text == ',' for t in group):
+                gap = tokens[end + 1].box[0] - x1
+                if 0 < gap <= 0.6 * group[0].size:
+                    x1 += gap
             if (x1 - x0 <= 2 or y1 - y0 <= 2 or not _contains(rect, x0, y0)
                     or not _contains(rect, x1, y1)):
                 continue
             additions.append((x0 + 1, y0 + 1, x1 - 1, y1 - 1))
     if not additions:
         return result, 0
-    import numpy as np
     out = copy.copy(result)
     out.names = dict(result.names) if isinstance(result.names, dict) else dict(enumerate(result.names))
     cls = max(out.names, default=-1) + 1
     out.names[cls] = 'formula'
+    # Keep the backend scalar type (Rust projection calls conf.item()).
+    confidence = type(result.boxes[0].conf)(1.0)
     out.boxes = list(result.boxes) + [
-        SimpleNamespace(cls=cls, xyxy=box, conf=np.float64(1)) for box in additions]
+        SimpleNamespace(cls=cls, xyxy=box, conf=confidence) for box in additions]
     return out, len(additions)
 
 
