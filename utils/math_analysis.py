@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 from utils.math_expression import OPERATORS, ranges
+from utils.hook_report import record
 
 logger = logging.getLogger(__name__)
 WORDS = re.compile(r'\d+(?:\.\d+)?|[^\W\d_]+|[^\s]')
@@ -159,7 +160,9 @@ class AdaptiveMathLayout:
                 lines = []
             pending.append((page, result, lines))
             elapsed += perf_counter() - start
+        start = perf_counter()
         learned = {font for font, stats in evidence.items() if stats.reliable()}
+        elapsed += perf_counter() - start
         count = 0
         for page, result, lines in pending:
             translate_config.raise_if_cancelled()
@@ -171,4 +174,6 @@ class AdaptiveMathLayout:
             yield page, output
         self.metrics = dict(mathPages=len(pending), learnedFonts=len(learned),
                             inlineBoxes=count, analysisMs=round(elapsed * 1000, 1))
+        if count:
+            record('math', 'applied', inline=count)
         logger.info('Inline math analysis: %s', self.metrics)

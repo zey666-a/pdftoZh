@@ -7,7 +7,7 @@ import tempfile
 
 ENV = "ZOTERO_PDF2ZH_REPORT_DIR"
 COUNTERS = {"references": ("count",), "tables": ("count", "preserved"),
-            "math": ("count", "rules", "fonts")}
+            "math": ("count", "rules", "fonts", "inline")}
 STATES = {"none", "native", "applied", "ocr", "fuse", "rotated"}
 
 

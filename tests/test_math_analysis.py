@@ -106,3 +106,40 @@ class ExpressionTest(unittest.TestCase):
         out, count = annotate(layout('plain text'), [((0, 0, 90, 30), tokens)], set())
         self.assertEqual(count, 1)
         self.assertEqual(out.boxes[-1].xyxy[2] + 1, tokens[-1].box[0])
+
+
+class IntegrationTest(unittest.TestCase):
+    def test_job_reports_geometry_even_without_legacy_font_hits(self):
+        import os
+        from unittest.mock import patch
+        from utils.hook_report import job_report, record
+        effects = {}
+        config = NS(skip_references=False, table_mode=None, math_compatibility=True)
+        model = NS(handle_document=lambda pages, *_: zip(pages, [layout('plain text')]))
+        with job_report(config, effects) as env, patch.dict(os.environ, env):
+            record('math', 'none')
+            result = list(AdaptiveMathLayout(model).handle_document(
+                [NS(page_number=0)], [page('x=y')], Mock(), None))
+        self.assertEqual(len(result[0][1].boxes), 2)
+        self.assertEqual(effects['math']['status'], 'applied')
+        self.assertEqual(effects['math']['inline'], 1)
+        self.assertEqual(effects['math']['count'], 0)
+
+    def test_ocr_and_explicit_patterns_bypass_analysis(self):
+        from utils.math_compat import prepare_input
+        for ocr, pattern in [('on', None), ('off', 'Custom')]:
+            original = object()
+            config = NS(doc_layout_model=original, resolved_ocr_mode=ocr,
+                        formular_font_pattern=pattern)
+            self.assertEqual(prepare_input(config), (None, set(), {}))
+            self.assertIs(config.doc_layout_model, original)
+
+    def test_no_learning_on_excluded_lines(self):
+        result = layout('plain text')
+        result.names[1] = 'table'
+        result.boxes.append(NS(cls=1, conf=.95, xyxy=(8, 8, 35, 30)))
+        model = NS(handle_document=lambda pages, *_: zip(pages, [result]))
+        wrapped = AdaptiveMathLayout(model)
+        out = list(wrapped.handle_document([NS(page_number=0)], [page('x=y')], Mock(), None))
+        self.assertIs(out[0][1], result)
+        self.assertEqual(wrapped.diagnostics()['inlineBoxes'], 0)
